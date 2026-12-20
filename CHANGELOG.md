@@ -3,6 +3,18 @@
 All notable changes to Infinite Ammo. Versions are the `PluginVersion` in `InfiniteAmmoPlugin.cs`
 (the single source of truth); each release is published via `release.ps1`.
 
+## 1.5.0
+
+- **Game 0.35 cargo rework: dropped cargo refills again.** 0.35 replaced `MountedCargo` with
+  `UnitCargo` bays — deploying a carried unit removes it from the bay permanently, and
+  `Weapon.Rearm` is a no-op for `UnitCargo`, so the old restore path (re-enable pod + reset
+  `weaponIndex`) has nothing to act on. Cargo stations now rebuild each bay from its own
+  definition list (`GetCargoDefinitions()` still holds the full original load after deployment):
+  snapshot, clear, re-add every unit, re-derive ammo via the game's own private `UpdateAmmo`,
+  rewind `weaponIndex`, then let station `Rearm(0)` recompute totals. The existing
+  wait-for-all-cargo-stations-empty + `CargoReloadDelay` separation guard is unchanged.
+  Built and checked against game 0.35.2. (Fork release by shadow01148.)
+
 ## 1.4.0
 
 - **New `InfiniteECM` toggle (default on): the capacitor stays pinned at exactly 100%.** The ECM

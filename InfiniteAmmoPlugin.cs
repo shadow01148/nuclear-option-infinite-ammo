@@ -15,7 +15,7 @@ namespace InfiniteAmmoBepInEx
     {
         public const string PluginGuid    = "com.dablackpantha.infiniteammo";
         public const string PluginName    = "Infinite Ammo";
-        public const string PluginVersion = "1.4.0";
+        public const string PluginVersion = "1.5.0";
 
         // Original mod only acted while this scene was active.
         private const string TargetScene = "GameWorld";
@@ -40,6 +40,12 @@ namespace InfiniteAmmoBepInEx
         // station's pods. Nothing public rewinds it, so cargo is one-shot without reflection.
         private static readonly System.Reflection.FieldInfo WeaponIndexField =
             typeof(WeaponStation).GetField("weaponIndex",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+        // Game 0.35 cargo rework: UnitCargo.UpdateAmmo() is private and re-derives `ammo` from the live
+        // carried-units list (and re-points shownDefinition).
+        private static readonly System.Reflection.MethodInfo UnitCargoUpdateAmmoMethod =
+            typeof(UnitCargo).GetMethod("UpdateAmmo",
                 System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
 
         // The local aircraft's power supply, republished every Update; null when ECM is off or we
@@ -144,11 +150,10 @@ namespace InfiniteAmmoBepInEx
 
                 foreach (var ws in aircraft.weaponStations)
                 {
-                    // Cargo stations are NOT skipped: a dropped ammo box / pod is a MountedCargo
-                    // (a Weapon), and its Rearm override re-enables the jettisoned GameObject and
-                    // restores the hardpoint's mass/drag/RCS. Skipping them was why droppables
-                    // never came back. It ignores the ammo count and only acts `if (fired)`, so
-                    // whatever deficit we pass through is harmless.
+                    // Cargo stations are NOT skipped: game 0.35 reworked cargo into UnitCargo bays
+                    // (one Weapon per bay, each carrying a list of CarriedUnits it deploys one by one).
+                    // Refilling them is handled separately below (RefillCargo) — Weapon.Rearm is a
+                    // no-op for UnitCargo, so the station Rearm() call only recomputes ammo totals.
                     // Note: jettisoned drop TANKS are not stations at all (FuelTank MonoBehaviours
                     // in aircraft.fuelTanks) — once released they are gone, and the fuel path just
                     // refills whichever tanks remain on the airframe.
@@ -195,39 +200,38 @@ namespace InfiniteAmmoBepInEx
                         continue;
 
                     int before = ws.Ammo;
-                    // Game v0.34.0 changed Rearm() -> Rearm(int ammoToRearm). The arg is a QUANTITY
-                    // TO ADD, not a target, and the belt-gun path does `ammo + ammoToRearm` with no
-                    // clamp to capacity — so pass the deficit. Passing FullAmmo overfills any station
-                    // that isn't already empty.
-                    // ponytail: Rearm splits the amount evenly across Weapons.Count, which is exact
-                    // only when the whole station is dry (the default Ammo <= 0 path). With
-                    // KeepConsumablesTopped, an unevenly-drained multi-gun station can overshoot on
-                    // one barrel; it self-corrects over frames. Rearm each Weapon individually if
-                    // that ever actually matters.
-                    ws.Rearm(ws.FullAmmo - before);
-
-                    // Cargo needs two things the game's own Rearm never does. MountedCargo.Rearm
-                    // only re-enables the GameObject, clears `fired` and restores the hardpoint's
-                    // mass/drag/RCS — which is why the pods come back but stay unusable:
-                    //
-                    //  1. MountedCargo.Fire() sets `ammo = 0` and Rearm never puts it back.
-                    //     AccountAmmo() sums the raw `ammo` FIELD, so the station still reports
-                    //     Ammo == 0 and WeaponStation.Ready() (which requires Ammo > 0) refuses it.
-                    //     GetAmmoLoaded() IS overridden correctly (fired ? 0 : 1) — re-derive from it.
-                    //  2. WeaponStation.LaunchMount fires Weapons[weaponIndex] then increments, and
-                    //     bails outright once weaponIndex >= Weapons.Count. WeaponStation.Rearm only
-                    //     rewinds that cursor inside its MountedMissile branch — cargo takes the
-                    //     other branch, so the cursor stays parked past the end and no further drop
-                    //     ever reaches a weapon. This is the one that made cargo single-use.
-                    bool restoredCargo = false;
-                    foreach (var w in ws.Weapons)
-                        if (w is MountedCargo) { w.ammo = w.GetAmmoLoaded(); restoredCargo = true; }
-                    if (restoredCargo)
+                    if (ws.Cargo)
                     {
-                        // weaponIndex is private; Rearm restored every pod, so 0 is always correct here.
-                        WeaponIndexField?.SetValue(ws, 0);
-                        ws.AssessAmmo();   // re-points WeaponInfo at Weapons[0], which LaunchMount advanced
-                        ws.AccountAmmo();
+                        // Game 0.35 cargo rework: a cargo station's Weapons are UnitCargo bays.
+                        // Deploying removes the CarriedUnit from the bay for good, and Weapon.Rearm
+                        // is a no-op for UnitCargo — so there is nothing to "re-enable". Refill by
+                        // rebuilding each bay from its own definition list (deploying never removes
+                        // entries from GetCargoDefinitions(), so the full original load is still
+                        // there to copy), then let station Rearm(0) recompute FullAmmo/Ammo totals.
+                        bool restoredCargo = false;
+                        foreach (var w in ws.Weapons)
+                            if (w is UnitCargo uc && RefillCargo(uc)) restoredCargo = true;
+                        if (restoredCargo)
+                        {
+                            // LaunchMount skips empty bays by advancing weaponIndex; once every bay is
+                            // past the end it stays parked there and no further drop reaches a weapon.
+                            WeaponIndexField?.SetValue(ws, 0);
+                            ws.AssessAmmo();   // re-points WeaponInfo at Weapons[0]
+                        }
+                        ws.Rearm(0);
+                    }
+                    else
+                    {
+                        // Game v0.34.0 changed Rearm() -> Rearm(int ammoToRearm). The arg is a QUANTITY
+                        // TO ADD, not a target, and the belt-gun path does `ammo + ammoToRearm` with no
+                        // clamp to capacity — so pass the deficit. Passing FullAmmo overfills any station
+                        // that isn't already empty.
+                        // ponytail: Rearm splits the amount evenly across Weapons.Count, which is exact
+                        // only when the whole station is dry (the default Ammo <= 0 path). With
+                        // KeepConsumablesTopped, an unevenly-drained multi-gun station can overshoot on
+                        // one barrel; it self-corrects over frames. Rearm each Weapon individually if
+                        // that ever actually matters.
+                        ws.Rearm(ws.FullAmmo - before);
                     }
 
                     Verbose($"Rearmed {aircraft.definition.name}'s {weaponName} ({before}/{ws.FullAmmo} -> {ws.Ammo})");
@@ -312,6 +316,28 @@ namespace InfiniteAmmoBepInEx
             // AFTER that step's draw. The patch runs before the body so the event carries a full
             // capacitor. Scoped by reference so AI aircraft keep their normal power budget.
             _localPower = _enableEcm.Value ? aircraft.GetPowerSupply() : null;
+        }
+
+        // Rebuilds one UnitCargo bay to its original load: snapshot the definition list (Clear() empties
+        // that same list), clear the bay, re-add every definition, then re-derive `ammo` the way the game
+        // itself does after spawning a loadout. Returns false when the bay has no loadout to restore.
+        private static bool RefillCargo(UnitCargo uc)
+        {
+            var defs = uc.GetCargoDefinitions();
+            if (defs == null || defs.Count == 0) return false;
+
+            var snapshot = new List<UnitDefinition>(defs);
+            uc.Clear(false);
+            int added = 0;
+            foreach (var def in snapshot)
+                if (uc.TryAddUnit(def)) added++;
+            if (added == 0) return false;
+
+            if (UnitCargoUpdateAmmoMethod != null)
+                UnitCargoUpdateAmmoMethod.Invoke(uc, null);
+            else
+                uc.ammo = added;
+            return true;
         }
 
         // Resolves the effective reload delay for an ammo type: the per-type override if set (>= 0),
