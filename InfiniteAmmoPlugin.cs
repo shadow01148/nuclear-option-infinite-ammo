@@ -15,7 +15,7 @@ namespace InfiniteAmmoBepInEx
     {
         public const string PluginGuid    = "com.dablackpantha.infiniteammo";
         public const string PluginName    = "Infinite Ammo";
-        public const string PluginVersion = "1.5.6";
+        public const string PluginVersion = "1.5.7";
 
         // Original mod only acted while this scene was active.
         private const string TargetScene = "GameWorld";
@@ -84,6 +84,7 @@ namespace InfiniteAmmoBepInEx
 
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(PowerSupplyPatch));
+            _harmony.PatchAll(typeof(PowerSupplyDrawPatch));
 
             // The one thing here that can break silently on a game update: if WeaponStation renames
             // or removes weaponIndex, the lookup returns null, cargo goes back to being single-use
@@ -583,6 +584,16 @@ namespace InfiniteAmmoBepInEx
         // on their normal power budget; it is a null field until Update publishes a live one.
         [HarmonyPatch(typeof(PowerSupply), "FixedUpdate")]
         private static class PowerSupplyPatch
+        {
+            private static void Prefix(PowerSupply __instance)
+            {
+                if (_localPower != null && ReferenceEquals(__instance, _localPower))
+                    __instance.SetFullyCharged();
+            }
+        }
+
+        [HarmonyPatch(typeof(PowerSupply), "DrawPower")]
+        private static class PowerSupplyDrawPatch
         {
             private static void Prefix(PowerSupply __instance)
             {

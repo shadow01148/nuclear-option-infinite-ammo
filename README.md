@@ -51,6 +51,9 @@ https://github.com/user-attachments/assets/b87d3128-1072-47f8-84f7-41e2634894b1
 
 ## Fork fixes (shadow01148)
 
+- **v1.5.7 — Capacitor never drains under heavy draw.** Added a `PowerSupply.DrawPower` prefix
+  alongside `PowerSupply.FixedUpdate` so `Laser`, `JammingPod`, and `RadarJammer` always draw from
+  a full capacitor.
 - **v1.5.6 — Q-FD drones (`MountedUnit`) launch again after rearm.** `WeaponStation.Rearm` only
   rewinds `weaponIndex` for `MountedMissile`, leaving drone stations parked past the end after
   respawning. The cursor is now rewound to `0` with `AssessAmmo()` + `Updated()`.

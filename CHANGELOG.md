@@ -3,6 +3,12 @@
 All notable changes to Infinite Ammo. Versions are the `PluginVersion` in `InfiniteAmmoPlugin.cs`
 (the single source of truth); each release is published via `release.ps1`.
 
+## 1.5.7
+
+- **Fixed capacitor getting stuck empty under heavy power draw.** Added a Harmony `Prefix` on
+  `PowerSupply.DrawPower` alongside `PowerSupply.FixedUpdate` so the local aircraft's capacitor is
+  topped up immediately before every draw as well as every fixed step.
+
 ## 1.5.6
 
 - **Fixed Q-FD drones (`MountedUnit`) staying unlaunchable after rearm.** `WeaponStation.Rearm(int)`
