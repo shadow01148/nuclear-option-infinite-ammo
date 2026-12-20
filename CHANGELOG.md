@@ -3,6 +3,25 @@
 All notable changes to Infinite Ammo. Versions are the `PluginVersion` in `InfiniteAmmoPlugin.cs`
 (the single source of truth); each release is published via `release.ps1`.
 
+## 1.6.0
+
+Consolidated release rolling up all `1.5.x` fixes verified against game 0.35 (`Assembly-CSharp.dll`):
+
+- **Q-FD drones (`MountedUnit`) launch again after rearm.** `WeaponStation.Rearm(int)` only rewinds
+  `weaponIndex` for `MountedMissile`; `MountedUnit` stations now rewind `weaponIndex` to `0` with
+  `AssessAmmo()` + `Updated()`.
+- **Capacitor stays full under heavy draw.** Added `PowerSupply.DrawPower` Harmony `Prefix`
+  alongside `PowerSupply.FixedUpdate` so `Laser`, `JammingPod`, and `RadarJammer` always draw from
+  a full capacitor.
+- **JATO post-burn refill & HUD state.** Rearms only after `ignitionDelay + burnTime + 0.5 s`,
+  rewinds `weaponIndex` to `0`, clears `ws.Reloading`, and calls `AssessAmmo()`, `AccountAmmo()`,
+  and `Updated()`.
+- **Hot-path cleanup & weapon audit.** Early-exit `IsExcluded` on empty `WeaponExclusions`,
+  replaced `List.Exists` delegate with `HasWeaponType<T>`, and audited all transitive `Weapon`
+  and `Countermeasure` subclasses in `Assembly-CSharp.dll`.
+- **README & release cleanup.** Fixed manual download URL to point to this fork, consolidated
+  fork fixes, and added fork maintainer to Credits.
+
 ## 1.5.8
 
 - **Fixed JATO HUD state after refill.** Rewinds `weaponIndex` to `0` and clears `ws.Reloading`
