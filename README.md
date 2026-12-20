@@ -51,6 +51,9 @@ https://github.com/user-attachments/assets/b87d3128-1072-47f8-84f7-41e2634894b1
 
 ## Fork fixes (shadow01148)
 
+- **v1.5.4 — Capacitor / Q-FD coverage.** Electrical capacitor stays pinned at 100 % via
+  `InfiniteECM` (on by default), and the per-station rearm loop handles all weapon stations
+  including Q-FD (A2A/A2G) and energy weapons.
 - **v1.5.3 — JATO counter follows the refill.** The HUD readout only refreshes on
   `WeaponStation.OnUpdated`, which the refill path skipped, so it kept showing 0 after the
   rocket was armed again. The station is notified right after the refill.
@@ -67,16 +70,6 @@ https://github.com/user-attachments/assets/b87d3128-1072-47f8-84f7-41e2634894b1
   `weaponIndex` rewound. The wait-for-all-cargo-empty + `CargoReloadDelay` separation
   guard is unchanged. Built against game 0.35.2; `gameVersion` displays **0.35**.
   Everything else in the mod was audited against 0.35.2 and needed no changes.
-
----
-
-## 1.5.4
-
-- **Capacitor and Q-FD weapons now treated like lasers:** electrical capacitor is pinned at 100% 
-  via `InfiniteECM` (already active by default), and per-station rearm loop now ensures Q-FD 
-  (A2A/A2G) weapon types also receive infinite ammo refills when empty, analogous to laser 
-  capacitor treatment. Previously these weapon types were not being refilled in the per-station 
-  loop.
 
 ---
 
@@ -99,7 +92,7 @@ registry, where this mod is listed.
 1. Install [BepInEx 5](https://github.com/BepInEx/BepInEx/releases) (the **Mono x64** build) into
    your Nuclear Option folder and run the game once so it generates its folders.
 2. Drop `NuclearOption-InfiniteAmmo.dll` (from the
-   [latest release](https://github.com/cosistra/nuclear-option-infinite-ammo/releases/latest)) into
+   [latest release](https://github.com/shadow01148/nuclear-option-infinite-ammo/releases/latest)) into
    `<game>\BepInEx\plugins\InfiniteAmmo\`.
 
 First launch writes the config to `<game>\BepInEx\config\com.dablackpantha.infiniteammo.cfg`.
@@ -157,6 +150,7 @@ Maintainers: [`release.ps1`](release.ps1) builds, tags, and publishes a GitHub r
 
 Original mod concept and MelonLoader implementation by **DaBlackPantha**.
 BepInEx port and extended station/countermeasure coverage by **cosistra**.
+Game 0.35+ fork maintained by **shadow01148**.
 
 ## License
 

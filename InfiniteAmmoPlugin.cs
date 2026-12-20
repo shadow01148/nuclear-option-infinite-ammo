@@ -183,7 +183,7 @@ namespace InfiniteAmmoBepInEx
                     // Thrust coroutine is still burning restarts the rocket and the boost never ends.
                     // Rearm it only once the burn is over (ignition delay + burn time + margin), so
                     // each rocket gets one normal burn and then refills for the next trigger.
-                    if (ws.Weapons.Exists(w => w is MountedJATO))
+                    if (IsJatoStation(ws))
                     {
                         HandleJato(ws);
                         _weaponDeadlines.Remove(ws);
@@ -350,6 +350,14 @@ namespace InfiniteAmmoBepInEx
             typeof(MountedJATO).GetField("burnTime",
                 System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
 
+        private static bool IsJatoStation(WeaponStation ws)
+        {
+            if (ws.Weapons == null) return false;
+            foreach (var w in ws.Weapons)
+                if (w is MountedJATO) return true;
+            return false;
+        }
+
         private void HandleJato(WeaponStation ws)
         {
             float burn = 0f;
@@ -394,7 +402,8 @@ namespace InfiniteAmmoBepInEx
         // (MountedJATO) or by WeaponInfo name. Tokens are case-insensitive substrings; empty ones ignored.
         private bool IsExcluded(WeaponStation ws)
         {
-            if (_weaponExclusions == null || ws == null || ws.Weapons == null) return false;
+            if (_weaponExclusions == null || string.IsNullOrWhiteSpace(_weaponExclusions.Value)
+                || ws == null || ws.Weapons == null) return false;
 
             var tokens = _weaponExclusions.Value.Split(',');
             foreach (var w in ws.Weapons)
