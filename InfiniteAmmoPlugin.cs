@@ -15,7 +15,7 @@ namespace InfiniteAmmoBepInEx
     {
         public const string PluginGuid    = "com.dablackpantha.infiniteammo";
         public const string PluginName    = "Infinite Ammo";
-        public const string PluginVersion = "1.6.1";
+        public const string PluginVersion = "1.6.2";
 
         // Original mod only acted while this scene was active.
         private const string TargetScene = "GameWorld";
@@ -58,6 +58,9 @@ namespace InfiniteAmmoBepInEx
         private ConfigEntry<bool>  _enableCountermeasures;
         private ConfigEntry<bool>  _enableFuel;
         private ConfigEntry<bool>  _enableEcm;
+        private ConfigEntry<bool>  _enableDrones;
+        private readonly List<Aircraft> _trackedDrones = new List<Aircraft>();
+        private float _nextDroneScan;
         private ConfigEntry<float> _fuelThreshold;
         private ConfigEntry<float> _fuelRefillTarget;
         private ConfigEntry<bool>  _keepTopped;
@@ -73,6 +76,7 @@ namespace InfiniteAmmoBepInEx
             _enableCountermeasures = Config.Bind("General", "InfiniteCountermeasures", true,  "Rearm ALL countermeasure dispensers (flares, chaff, etc.) when they run dry. Singleplayer only.");
             _enableFuel            = Config.Bind("General", "InfiniteFuel",            true,  "Refuel when fuel reaches the threshold.");
             _enableEcm             = Config.Bind("General", "InfiniteECM",             true,  "Pin the aircraft's electrical capacitor at 100% so the ECM jammer never runs down. Note the capacitor is shared, so this also keeps every other electrical system fully supplied. Singleplayer only.");
+            _enableDrones          = Config.Bind("General", "InfiniteDrones",          true,  "Rearm and refuel friendly AI Q-FD drone aircraft so they stay on station and do not RTB for ammo/fuel. Singleplayer only.");
             _fuelThreshold         = Config.Bind("General", "FuelThreshold",           0.05f, "Refuel when the ACTUAL fuel ratio (0..1) drops to/below this. Default 0.05 (5%).");
             _fuelRefillTarget      = Config.Bind("General", "FuelRefillTarget",        0.10f, "Top the tanks back up to this ratio (0..1) when refueling. Default 0.10 (10%). Set to 1.0 for full tanks. Keep this above FuelThreshold.");
             _keepTopped            = Config.Bind("General", "KeepConsumablesTopped",   false, "When true, top up ANY station/countermeasure that is below full every frame (counters never appear to drop). When false (default), only refill when fully empty. Singleplayer only.");
@@ -121,6 +125,8 @@ namespace InfiniteAmmoBepInEx
                 _weaponDeadlines.Clear();
                 _cmDeadlines.Clear();
                 _jatoDeadlines.Clear();
+                _trackedDrones.Clear();
+                _nextDroneScan = 0f;
             }
         }
 
@@ -347,6 +353,63 @@ namespace InfiniteAmmoBepInEx
             // AFTER that step's draw. The patch runs before the body so the event carries a full
             // capacitor. Scoped by reference so AI aircraft keep their normal power budget.
             _localPower = _enableEcm.Value ? aircraft.GetPowerSupply() : null;
+
+            // --- Drones: keep friendly Q-FD drones armed and fueled to prevent ammo/fuel RTB ---
+            if (_enableDrones.Value)
+                UpdateDrones(aircraft);
+            else if (_trackedDrones.Count > 0)
+                _trackedDrones.Clear();
+        }
+
+        private void UpdateDrones(Aircraft local)
+        {
+            if (Time.time >= _nextDroneScan)
+            {
+                _nextDroneScan = Time.time + 0.5f;
+                _trackedDrones.Clear();
+                foreach (var a in FindObjectsOfType<Aircraft>())
+                {
+                    if (a == null || a == local || a.NetworkHQ != local.NetworkHQ || a.definition == null) continue;
+                    string name = a.definition.unitName;
+                    if (!string.IsNullOrEmpty(name) && name.IndexOf("Q-FD", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                        _trackedDrones.Add(a);
+                }
+            }
+
+            for (int i = _trackedDrones.Count - 1; i >= 0; i--)
+            {
+                var d = _trackedDrones[i];
+                if (d == null) { _trackedDrones.RemoveAt(i); continue; }
+
+                if (d.weaponStations != null)
+                {
+                    foreach (var ws in d.weaponStations)
+                    {
+                        if (ws == null) continue;
+                        ws.AccountAmmo();
+                        if (ws.FullAmmo > 0 && ws.Ammo <= 0)
+                        {
+                            ws.Rearm(ws.FullAmmo - ws.Ammo);
+                            if (HasWeaponType<MountedUnit>(ws))
+                            {
+                                WeaponIndexField?.SetValue(ws, 0);
+                                ws.AssessAmmo();
+                                ws.Updated();
+                            }
+                        }
+                    }
+                }
+
+                foreach (var cm in d.GetComponentsInChildren<Countermeasure>(true))
+                    if (cm != null && cm.ammo == 0)
+                        cm.Rearm(d, d);
+
+                if (d.GetFuelLevel() <= _fuelThreshold.Value)
+                {
+                    d.fuelLevel = Mathf.Max(_fuelRefillTarget.Value, _fuelThreshold.Value + 0.05f);
+                    d.Refuel(null);
+                }
+            }
         }
 
         // Per-station time at which a fired JATO may be rearmed (end of its burn).

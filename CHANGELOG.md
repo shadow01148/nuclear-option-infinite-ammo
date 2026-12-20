@@ -3,6 +3,12 @@
 All notable changes to Infinite Ammo. Versions are the `PluginVersion` in `InfiniteAmmoPlugin.cs`
 (the single source of truth); each release is published via `release.ps1`.
 
+## 1.6.2
+
+- **Added `InfiniteDrones` (default `true`).** Scans for friendly Q-FD drone `Aircraft` every
+  0.5 s and keeps their weapon stations, countermeasures, and fuel topped up so they stay on
+  station and do not RTB for low ammo or fuel. Singleplayer only.
+
 ## 1.6.1
 
 - **Capacitor `extraCapacitance` fix.** `PowerSupply.SetFullyCharged()` only assigns `maxCharge`
