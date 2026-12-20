@@ -3,6 +3,14 @@
 All notable changes to Infinite Ammo. Versions are the `PluginVersion` in `InfiniteAmmoPlugin.cs`
 (the single source of truth); each release is published via `release.ps1`.
 
+## 1.6.3
+
+- **Blocked drone RTB transitions directly.** Added Harmony `Prefix` on `Pilot.SwitchState` that
+  cancels switching to `pilot.AILandingState` for tracked friendly Q-FD drones (covering low-fuel,
+  `TargetSearchResults.outOfAmmo`, and no-target timeout triggers in `AIPilotCombatModes.NoTarget`).
+- **Fixed JATO burn wait calculation.** `HandleJato` used `Mathf.Max(ignitionDelay, burnTime)`
+  instead of `ignitionDelay + burnTime`, allowing early mid-burn rearm.
+
 ## 1.6.2
 
 - **Added `InfiniteDrones` (default `true`).** Scans for friendly Q-FD drone `Aircraft` every

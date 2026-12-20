@@ -51,6 +51,9 @@ https://github.com/user-attachments/assets/b87d3128-1072-47f8-84f7-41e2634894b1
 
 ## Fork fixes (shadow01148)
 
+- **v1.6.3 — Drones never RTB + JATO burn timer fix.** Blocks `Pilot.SwitchState(AILandingState)`
+  for tracked friendly Q-FD drones so they keep patrolling indefinitely; fixes `HandleJato` to wait
+  `ignitionDelay + burnTime + 0.5 s` instead of `max(delay, burnTime)`.
 - **v1.6.2 — `InfiniteDrones` (default `true`).** Keeps friendly Q-FD drone aircraft armed,
   countermeasure-stocked, and fueled so they don't RTB for ammo/fuel.
 - **v1.6.1 — Capacitor `extraCapacitance` fix.** Replaces `SetFullyCharged()` (which ignored
