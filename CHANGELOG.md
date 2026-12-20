@@ -3,6 +3,13 @@
 All notable changes to Infinite Ammo. Versions are the `PluginVersion` in `InfiniteAmmoPlugin.cs`
 (the single source of truth); each release is published via `release.ps1`.
 
+## 1.6.1
+
+- **Capacitor `extraCapacitance` fix.** `PowerSupply.SetFullyCharged()` only assigns `maxCharge`
+  and ignores `extraCapacitance` (added by capacitor/generator pods), which could pin the gauge
+  below actual capacity (e.g. 402 kJ). `PowerSupplyPatch` (`FixedUpdate`) and `PowerSupplyDrawPatch`
+  (`DrawPower`) now set `charge = maxCharge + extraCapacitance` directly via reflection.
+
 ## 1.6.0
 
 Consolidated release rolling up all `1.5.x` fixes verified against game 0.35 (`Assembly-CSharp.dll`):

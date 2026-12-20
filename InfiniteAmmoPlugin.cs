@@ -15,7 +15,7 @@ namespace InfiniteAmmoBepInEx
     {
         public const string PluginGuid    = "com.dablackpantha.infiniteammo";
         public const string PluginName    = "Infinite Ammo";
-        public const string PluginVersion = "1.6.0";
+        public const string PluginVersion = "1.6.1";
 
         // Original mod only acted while this scene was active.
         private const string TargetScene = "GameWorld";
@@ -582,13 +582,38 @@ namespace InfiniteAmmoBepInEx
         // jamming instead of exactly 100%.
         // Runs on every PowerSupply in the scene, so the reference check is what keeps AI aircraft
         // on their normal power budget; it is a null field until Update publishes a live one.
+        private static readonly System.Reflection.FieldInfo PowerChargeField =
+            typeof(PowerSupply).GetField("charge",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        private static readonly System.Reflection.FieldInfo PowerMaxChargeField =
+            typeof(PowerSupply).GetField("maxCharge",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        private static readonly System.Reflection.FieldInfo PowerExtraCapField =
+            typeof(PowerSupply).GetField("extraCapacitance",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+        private static void RefillPower(PowerSupply ps)
+        {
+            // SetFullyCharged() only assigns maxCharge and ignores extraCapacitance.
+            if (PowerChargeField != null && PowerMaxChargeField != null && PowerExtraCapField != null)
+            {
+                float max = (float)PowerMaxChargeField.GetValue(ps);
+                float extra = (float)PowerExtraCapField.GetValue(ps);
+                PowerChargeField.SetValue(ps, max + extra);
+            }
+            else
+            {
+                ps.SetFullyCharged();
+            }
+        }
+
         [HarmonyPatch(typeof(PowerSupply), "FixedUpdate")]
         private static class PowerSupplyPatch
         {
             private static void Prefix(PowerSupply __instance)
             {
                 if (_localPower != null && ReferenceEquals(__instance, _localPower))
-                    __instance.SetFullyCharged();
+                    RefillPower(__instance);
             }
         }
 
@@ -598,7 +623,7 @@ namespace InfiniteAmmoBepInEx
             private static void Prefix(PowerSupply __instance)
             {
                 if (_localPower != null && ReferenceEquals(__instance, _localPower))
-                    __instance.SetFullyCharged();
+                    RefillPower(__instance);
             }
         }
     }

@@ -51,6 +51,9 @@ https://github.com/user-attachments/assets/b87d3128-1072-47f8-84f7-41e2634894b1
 
 ## Fork fixes (shadow01148)
 
+- **v1.6.1 — Capacitor `extraCapacitance` fix.** Replaces `SetFullyCharged()` (which ignored
+  `extraCapacitance`) with direct `charge = maxCharge + extraCapacitance` in both `FixedUpdate`
+  and `DrawPower` prefixes.
 - **v1.6.0 — Consolidated 0.35 release.** Rolls up Q-FD drone (`MountedUnit`) `weaponIndex`
   rewind, `PowerSupply.DrawPower` capacitor prefix, JATO post-burn refill + HUD state fix,
   hot-path allocation cleanup, full `Assembly-CSharp.dll` weapon/countermeasure audit, and README
