@@ -51,6 +51,10 @@ https://github.com/user-attachments/assets/b87d3128-1072-47f8-84f7-41e2634894b1
 
 ## Fork fixes (shadow01148)
 
+- **v1.5.5 — Hot-path cleanup & weapon audit.** Eliminated per-frame allocations when
+  `WeaponExclusions` is empty and for JATO checks. Audited every `Weapon` and `Countermeasure`
+  subclass in `Assembly-CSharp.dll` — all expendable armaments and power-draw systems
+  (`JammingPod`, `Laser`, `RadarJammer`) are covered.
 - **v1.5.4 — Capacitor / Q-FD coverage.** Electrical capacitor stays pinned at 100 % via
   `InfiniteECM` (on by default), and the per-station rearm loop handles all weapon stations
   including Q-FD (A2A/A2G) and energy weapons.

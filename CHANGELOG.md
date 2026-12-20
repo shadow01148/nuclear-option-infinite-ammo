@@ -3,6 +3,18 @@
 All notable changes to Infinite Ammo. Versions are the `PluginVersion` in `InfiniteAmmoPlugin.cs`
 (the single source of truth); each release is published via `release.ps1`.
 
+## 1.5.5
+
+- **Hot-path cleanup & weapon audit:** early-exit `IsExcluded` when `WeaponExclusions` is empty and
+  replace `List.Exists` delegate check in `Update()` with `IsJatoStation(ws)` to eliminate per-frame
+  allocations. Audited all `Weapon` and `Countermeasure` subclasses in `Assembly-CSharp.dll`
+  (`ChaffEjector`, `FlareEjector`, `RadarJammer`, `Gun`, `JammingPod`, `Laser`, `MissileLauncher`,
+  `MountedJATO`, `MountedMissile`, `MountedRadar`, `MountedTroops`, `MountedUnit`, `SlingloadHook`,
+  `SpecialFlareEjector`, `SpecialSmokeEjector`, `UnitCargo`) — all expendable armaments and
+  power-draw systems are covered.
+- **README cleanup:** fixed manual download link to point to this fork, consolidated `v1.5.4` under
+  `Fork fixes`, and added fork maintainer to Credits.
+
 ## 1.5.4
 
 - **Capacitor and Q-FD weapons now treated like lasers:** electrical capacitor is pinned at 100% 
