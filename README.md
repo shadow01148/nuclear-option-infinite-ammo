@@ -49,6 +49,16 @@ mod author explicitly warned against MP use.
 
 https://github.com/user-attachments/assets/b87d3128-1072-47f8-84f7-41e2634894b1
 
+## Fork fixes (shadow01148)
+
+- **v1.5.0 — game 0.35 cargo rework:** 0.35 replaced `MountedCargo` pods with `UnitCargo`
+  bays whose carried units are consumed on deploy (`Weapon.Rearm` is a no-op for them), so
+  dropped cargo never came back. Each emptied bay is now rebuilt from its own definition
+  list (snapshot → clear → re-add every unit → game's own private `UpdateAmmo`), with
+  `weaponIndex` rewound. The wait-for-all-cargo-empty + `CargoReloadDelay` separation
+  guard is unchanged. Built against game 0.35.2; `gameVersion` displays **0.35**.
+  Everything else in the mod was audited against 0.35.2 and needed no changes.
+
 ---
 
 ## Install
