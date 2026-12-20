@@ -3,6 +3,14 @@
 All notable changes to Infinite Ammo. Versions are the `PluginVersion` in `InfiniteAmmoPlugin.cs`
 (the single source of truth); each release is published via `release.ps1`.
 
+## 1.5.6
+
+- **Fixed Q-FD drones (`MountedUnit`) staying unlaunchable after rearm.** `WeaponStation.Rearm(int)`
+  only rewinds its private `weaponIndex` cursor for `MountedMissile`, so after the last drone
+  launched, `MountedUnit.Rearm` respawned the drones on the pylon with full ammo but left
+  `weaponIndex` parked past `Weapons.Count`. `weaponIndex` is now rewound to `0` (followed by
+  `AssessAmmo()` and `Updated()`) after rearming a `MountedUnit` station.
+
 ## 1.5.5
 
 - **Hot-path cleanup & weapon audit:** early-exit `IsExcluded` when `WeaponExclusions` is empty and

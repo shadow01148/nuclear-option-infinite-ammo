@@ -51,6 +51,9 @@ https://github.com/user-attachments/assets/b87d3128-1072-47f8-84f7-41e2634894b1
 
 ## Fork fixes (shadow01148)
 
+- **v1.5.6 — Q-FD drones (`MountedUnit`) launch again after rearm.** `WeaponStation.Rearm` only
+  rewinds `weaponIndex` for `MountedMissile`, leaving drone stations parked past the end after
+  respawning. The cursor is now rewound to `0` with `AssessAmmo()` + `Updated()`.
 - **v1.5.5 — Hot-path cleanup & weapon audit.** Eliminated per-frame allocations when
   `WeaponExclusions` is empty and for JATO checks. Audited every `Weapon` and `Countermeasure`
   subclass in `Assembly-CSharp.dll` — all expendable armaments and power-draw systems

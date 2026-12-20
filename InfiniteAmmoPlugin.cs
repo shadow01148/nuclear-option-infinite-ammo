@@ -15,7 +15,7 @@ namespace InfiniteAmmoBepInEx
     {
         public const string PluginGuid    = "com.dablackpantha.infiniteammo";
         public const string PluginName    = "Infinite Ammo";
-        public const string PluginVersion = "1.5.5";
+        public const string PluginVersion = "1.5.6";
 
         // Original mod only acted while this scene was active.
         private const string TargetScene = "GameWorld";
@@ -183,7 +183,7 @@ namespace InfiniteAmmoBepInEx
                     // Thrust coroutine is still burning restarts the rocket and the boost never ends.
                     // Rearm it only once the burn is over (ignition delay + burn time + margin), so
                     // each rocket gets one normal burn and then refills for the next trigger.
-                    if (IsJatoStation(ws))
+                    if (HasWeaponType<MountedJATO>(ws))
                     {
                         HandleJato(ws);
                         _weaponDeadlines.Remove(ws);
@@ -253,6 +253,14 @@ namespace InfiniteAmmoBepInEx
                         // one barrel; it self-corrects over frames. Rearm each Weapon individually if
                         // that ever actually matters.
                         ws.Rearm(ws.FullAmmo - before);
+                        if (HasWeaponType<MountedUnit>(ws))
+                        {
+                            // WeaponStation.Rearm only rewinds weaponIndex for MountedMissile, leaving
+                            // MountedUnit (Q-FD drones) parked past the end and unlaunchable after rearm.
+                            WeaponIndexField?.SetValue(ws, 0);
+                            ws.AssessAmmo();
+                            ws.Updated();
+                        }
                     }
 
                     Verbose($"Rearmed {aircraft.definition.name}'s {weaponName} ({before}/{ws.FullAmmo} -> {ws.Ammo})");
@@ -350,11 +358,11 @@ namespace InfiniteAmmoBepInEx
             typeof(MountedJATO).GetField("burnTime",
                 System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
 
-        private static bool IsJatoStation(WeaponStation ws)
+        private static bool HasWeaponType<T>(WeaponStation ws) where T : Weapon
         {
             if (ws.Weapons == null) return false;
             foreach (var w in ws.Weapons)
-                if (w is MountedJATO) return true;
+                if (w is T) return true;
             return false;
         }
 
