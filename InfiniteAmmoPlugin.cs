@@ -15,7 +15,7 @@ namespace InfiniteAmmoBepInEx
     {
         public const string PluginGuid    = "com.dablackpantha.infiniteammo";
         public const string PluginName    = "Infinite Ammo";
-        public const string PluginVersion = "1.5.2";
+        public const string PluginVersion = "1.5.3";
 
         // Original mod only acted while this scene was active.
         private const string TargetScene = "GameWorld";
@@ -384,6 +384,9 @@ namespace InfiniteAmmoBepInEx
                 if (w is MountedJATO jato) jato.Rearm(1, ws);
             ws.AssessAmmo();
             ws.AccountAmmo();
+            // WeaponStatus and the other HUD readouts refresh from OnUpdated; without this the
+            // counter keeps showing 0 after the refill even though the rocket is armed again.
+            ws.Updated();
             Verbose("JATO burn finished; rearmed " + WeaponName(ws) + ".");
         }
 

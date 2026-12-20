@@ -3,6 +3,14 @@
 All notable changes to Infinite Ammo. Versions are the `PluginVersion` in `InfiniteAmmoPlugin.cs`
 (the single source of truth); each release is published via `release.ps1`.
 
+## 1.5.3
+
+- **JATO counter refreshes after the refill.** The cockpit weapon status updates only from
+  `WeaponStation.OnUpdated`, and the JATO refill bypassed it, so the counter kept showing 0
+  after the rocket was armed again. The station is now notified (`Updated()`) right after the
+  refill. The 0 shown at ignition is still the game's own accounting while the rocket burns —
+  with 1.5.2 the refill waits for that burn to end, and now the display follows it.
+
 ## 1.5.2
 
 - **JATO refills after its burn, and can never run infinitely.** Instead of excluding JATO

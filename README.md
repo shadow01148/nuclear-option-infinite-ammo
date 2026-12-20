@@ -51,6 +51,9 @@ https://github.com/user-attachments/assets/b87d3128-1072-47f8-84f7-41e2634894b1
 
 ## Fork fixes (shadow01148)
 
+- **v1.5.3 — JATO counter follows the refill.** The HUD readout only refreshes on
+  `WeaponStation.OnUpdated`, which the refill path skipped, so it kept showing 0 after the
+  rocket was armed again. The station is notified right after the refill.
 - **v1.5.2 — JATO refills after its burn, never mid-burn.** `MountedJATO.Rearm` resets the
   rocket's `fired` flag, so rearming during the burn restarted it. A spent JATO is now rearmed
   only after `ignitionDelay + burnTime + 0.5 s`, so it burns its normal time, cuts off, refills,
