@@ -3,6 +3,15 @@
 All notable changes to Infinite Ammo. Versions are the `PluginVersion` in `InfiniteAmmoPlugin.cs`
 (the single source of truth); each release is published via `release.ps1`.
 
+## 1.5.1
+
+- **JATO no longer boosts forever.** `MountedJATO.Rearm` sets `fired = false` and `ammo = 1`, so the
+  rearm loop restarted the rocket while its `Thrust` coroutine was still burning. New
+  `WeaponExclusions` config (default `JATO`) lists case-insensitive substrings matched against the
+  weapon type name and `WeaponInfo.weaponName`; excluded stations are never rearmed, so the rocket
+  burns its normal time and cuts off. Infinite ammo still applies to everything else. Add or remove
+  tokens to include or exclude other weapons.
+
 ## 1.5.0
 
 - **Game 0.35 cargo rework: dropped cargo refills again.** 0.35 replaced `MountedCargo` with

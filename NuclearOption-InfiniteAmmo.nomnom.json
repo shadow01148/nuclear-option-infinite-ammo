@@ -23,12 +23,12 @@
   "artifacts": [
     {
       "fileName": "NuclearOption-InfiniteAmmo.dll",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "category": "release",
       "type": "plugin",
       "gameVersion": "0.35",
-      "downloadUrl": "https://github.com/shadow01148/nuclear-option-infinite-ammo/releases/download/v1.5.0/NuclearOption-InfiniteAmmo.dll",
-      "hash": "sha256:3a66189f0da5e2b670aa1fc42b8969f99a3d386c201d7ea26622e1cb625cc638"
+      "downloadUrl": "https://github.com/shadow01148/nuclear-option-infinite-ammo/releases/download/v1.5.1/NuclearOption-InfiniteAmmo.dll",
+      "hash": "sha256:4037d3fed5cf759fdf0b00da0c1872e8b8d4689cbf560f4aa5cd8a88fc604cab"
     }
   ]
 }

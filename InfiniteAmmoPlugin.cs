@@ -15,7 +15,7 @@ namespace InfiniteAmmoBepInEx
     {
         public const string PluginGuid    = "com.dablackpantha.infiniteammo";
         public const string PluginName    = "Infinite Ammo";
-        public const string PluginVersion = "1.5.0";
+        public const string PluginVersion = "1.5.1";
 
         // Original mod only acted while this scene was active.
         private const string TargetScene = "GameWorld";
@@ -63,6 +63,7 @@ namespace InfiniteAmmoBepInEx
         private ConfigEntry<bool>  _keepTopped;
         private ConfigEntry<float> _reloadTimer;
         private ConfigEntry<float> _cargoDelay;
+        private ConfigEntry<string> _weaponExclusions;
         private ConfigEntry<bool>  _verbose;
         private ConfigEntry<bool>  _showCountdown;
 
@@ -77,6 +78,7 @@ namespace InfiniteAmmoBepInEx
             _keepTopped            = Config.Bind("General", "KeepConsumablesTopped",   false, "When true, top up ANY station/countermeasure that is below full every frame (counters never appear to drop). When false (default), only refill when fully empty. Singleplayer only.");
             _reloadTimer           = Config.Bind("General", "ReloadTimer",             0f,    "Global seconds to wait after ANY station/dispenser runs dry before rearming it. Applies to every ammo type unless overridden by a per-type entry in the WeaponReloadTimers/CountermeasureReloadTimers sections. 0 = rearm instantly (original behavior). Singleplayer only.");
             _cargoDelay            = Config.Bind("General", "CargoReloadDelay",        1f,    "Seconds to wait after the LAST cargo item on the aircraft is released before respawning any of it. Cargo reappears on the pylon, so replenishing too eagerly drops a pod into the path of the one behind it. Cargo always waits for every cargo station to be empty and ignores KeepConsumablesTopped; a per-type entry in WeaponReloadTimers still overrides this. Singleplayer only.");
+            _weaponExclusions      = Config.Bind("General", "WeaponExclusions",        "JATO","Comma-separated substrings of weapon type or weapon names that are NEVER rearmed. Default JATO: MountedJATO.Rearm resets its fired flag, so rearming during the burn restarts the rocket and the boost never ends. Remove a token to let that weapon rearm again.");
             _verbose               = Config.Bind("Debug",   "VerboseLogging",          false,"Log every rearm/refuel action (the original's debug logs were empty stubs).");
             _showCountdown         = Config.Bind("Debug",   "ShowReloadCountdown",     false, "Draw an on-screen overlay (top-left) listing each pending reload and the seconds remaining until it fires. Singleplayer only.");
 
@@ -168,6 +170,15 @@ namespace InfiniteAmmoBepInEx
                     // so empty detection is accurate for EVERY station.
                     ws.AccountAmmo();
                     if (ws.FullAmmo <= 0) continue;
+
+                    // Exclusion list: JATO by default. MountedJATO.Rearm sets fired=false and ammo=1, so
+                    // rearming it while its Thrust coroutine is still burning restarts the rocket and the
+                    // boost never ends. Excluded stations are left alone entirely.
+                    if (IsExcluded(ws))
+                    {
+                        _weaponDeadlines.Remove(ws);
+                        continue;
+                    }
 
                     // Cargo deliberately ignores KeepConsumablesTopped — topping it up mid-salvo is
                     // exactly the collision above.
@@ -316,6 +327,33 @@ namespace InfiniteAmmoBepInEx
             // AFTER that step's draw. The patch runs before the body so the event carries a full
             // capacitor. Scoped by reference so AI aircraft keep their normal power budget.
             _localPower = _enableEcm.Value ? aircraft.GetPowerSupply() : null;
+        }
+
+        // True when any weapon on this station matches a token of WeaponExclusions, by type name
+        // (MountedJATO) or by WeaponInfo name. Tokens are case-insensitive substrings; empty ones ignored.
+        private bool IsExcluded(WeaponStation ws)
+        {
+            if (_weaponExclusions == null || ws == null || ws.Weapons == null) return false;
+
+            var tokens = _weaponExclusions.Value.Split(',');
+            foreach (var w in ws.Weapons)
+            {
+                if (w == null) continue;
+                string typeName = w.GetType().Name;
+                string infoName = w.info != null ? w.info.weaponName : null;
+                foreach (var raw in tokens)
+                {
+                    string token = raw.Trim();
+                    if (token.Length == 0) continue;
+                    if (typeName.IndexOf(token, System.StringComparison.OrdinalIgnoreCase) >= 0
+                        || (!string.IsNullOrEmpty(infoName)
+                            && infoName.IndexOf(token, System.StringComparison.OrdinalIgnoreCase) >= 0))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         // Rebuilds one UnitCargo bay to its original load: snapshot the definition list (Clear() empties
