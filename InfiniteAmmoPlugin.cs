@@ -15,7 +15,7 @@ namespace InfiniteAmmoBepInEx
     {
         public const string PluginGuid    = "com.dablackpantha.infiniteammo";
         public const string PluginName    = "Infinite Ammo";
-        public const string PluginVersion = "1.6.3";
+        public const string PluginVersion = "1.6.4";
 
         // Original mod only acted while this scene was active.
         private const string TargetScene = "GameWorld";
@@ -59,8 +59,7 @@ namespace InfiniteAmmoBepInEx
         private ConfigEntry<bool>  _enableFuel;
         private ConfigEntry<bool>  _enableEcm;
         private ConfigEntry<bool>  _enableDrones;
-        private static bool _enableDronesStatic;
-        private static readonly HashSet<Aircraft> _trackedDrones = new HashSet<Aircraft>();
+        private readonly HashSet<Aircraft> _trackedDrones = new HashSet<Aircraft>();
         private float _nextDroneScan;
         private ConfigEntry<float> _fuelThreshold;
         private ConfigEntry<float> _fuelRefillTarget;
@@ -90,7 +89,6 @@ namespace InfiniteAmmoBepInEx
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(PowerSupplyPatch));
             _harmony.PatchAll(typeof(PowerSupplyDrawPatch));
-            _harmony.PatchAll(typeof(PilotSwitchStatePatch));
 
             // The one thing here that can break silently on a game update: if WeaponStation renames
             // or removes weaponIndex, the lookup returns null, cargo goes back to being single-use
@@ -107,7 +105,6 @@ namespace InfiniteAmmoBepInEx
         {
             SceneManager.sceneLoaded -= OnSceneLoaded;
             _localPower = null;
-            _enableDronesStatic = false;
             _trackedDrones.Clear();
             _harmony?.UnpatchSelf();
         }
@@ -359,7 +356,6 @@ namespace InfiniteAmmoBepInEx
             _localPower = _enableEcm.Value ? aircraft.GetPowerSupply() : null;
 
             // --- Drones: keep friendly Q-FD drones armed and fueled to prevent ammo/fuel RTB ---
-            _enableDronesStatic = _enableDrones.Value;
             if (_enableDrones.Value)
                 UpdateDrones(aircraft);
             else if (_trackedDrones.Count > 0)
@@ -695,22 +691,6 @@ namespace InfiniteAmmoBepInEx
             {
                 if (_localPower != null && ReferenceEquals(__instance, _localPower))
                     RefillPower(__instance);
-            }
-        }
-
-        // Blocks all RTB/landing transitions (low fuel, outOfAmmo, no-target timeout) in
-        // AIPilotCombatModes.NoTarget for tracked friendly Q-FD drones so they keep patrolling.
-        [HarmonyPatch(typeof(Pilot), "SwitchState")]
-        private static class PilotSwitchStatePatch
-        {
-            private static bool Prefix(Pilot __instance, PilotBaseState newState)
-            {
-                if (!_enableDronesStatic || __instance == null || newState == null) return true;
-                if (!ReferenceEquals(newState, __instance.AILandingState)) return true;
-                var a = __instance.aircraft;
-                if (a != null && _trackedDrones.Contains(a))
-                    return false;
-                return true;
             }
         }
     }

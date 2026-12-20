@@ -3,6 +3,12 @@
 All notable changes to Infinite Ammo. Versions are the `PluginVersion` in `InfiniteAmmoPlugin.cs`
 (the single source of truth); each release is published via `release.ps1`.
 
+## 1.6.4
+
+- **Moved `PreventRTB` to Drone Tweaks.** Removed `PilotSwitchStatePatch` from Infinite Ammo;
+  RTB blocking now lives in `NuclearOption-DroneTweaks` (`PreventRTB = true`). Infinite Ammo
+  still keeps friendly Q-FD drones' weapons, countermeasures, and fuel topped up.
+
 ## 1.6.3
 
 - **Blocked drone RTB transitions directly.** Added Harmony `Prefix` on `Pilot.SwitchState` that
