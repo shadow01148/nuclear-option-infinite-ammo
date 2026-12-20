@@ -51,10 +51,12 @@ https://github.com/user-attachments/assets/b87d3128-1072-47f8-84f7-41e2634894b1
 
 ## Fork fixes (shadow01148)
 
-- **v1.5.1 — JATO rockets no longer burn forever.** `MountedJATO.Rearm` resets the rocket's `fired`
-  flag, so rearming during the burn restarted it. New **`WeaponExclusions`** config (default
-  `JATO`, comma-separated substrings of weapon type/name) keeps those stations out of the rearm
-  loop. Infinite ammo still covers every other weapon.
+- **v1.5.2 — JATO refills after its burn, never mid-burn.** `MountedJATO.Rearm` resets the
+  rocket's `fired` flag, so rearming during the burn restarted it. A spent JATO is now rearmed
+  only after `ignitionDelay + burnTime + 0.5 s`, so it burns its normal time, cuts off, refills,
+  and can be triggered again. The boost can never run infinitely.
+- **v1.5.1 — `WeaponExclusions` config** (comma-separated substrings of weapon type/name) to
+  keep any weapon out of the rearm loop entirely.
 - **v1.5.0 — game 0.35 cargo rework:** 0.35 replaced `MountedCargo` pods with `UnitCargo`
   bays whose carried units are consumed on deploy (`Weapon.Rearm` is a no-op for them), so
   dropped cargo never came back. Each emptied bay is now rebuilt from its own definition
@@ -107,7 +109,7 @@ BepInEx.ConfigurationManager if you have it installed).
 | `KeepConsumablesTopped` | `false` | When `true`, top up stations/countermeasures the moment any ammo drops below full instead of waiting for zero. Cargo ignores this. |
 | `ReloadTimer` | `0` | Global seconds to wait after any station runs dry before rearming it. `0` = instant. Overridden per ammo type below. |
 | `CargoReloadDelay` | `1` | Seconds to wait after the **last** cargo item on the aircraft is released before respawning any of it. Cargo reappears on the pylon, so replenishing too eagerly drops a pod into the path of the one behind it. |
-| `WeaponExclusions` | `JATO` | Comma-separated substrings of weapon type/names that are never rearmed. JATO is excluded because its `Rearm` resets the rocket mid-burn and the boost never ends. |
+| `WeaponExclusions` | empty | Comma-separated substrings of weapon type/names that are never rearmed. JATO needs no entry: it is refilled only after its burn finishes, so it can never run infinitely. |
 | `VerboseLogging` | `false` | Log every rearm/refuel action to the BepInEx log. |
 | `ShowReloadCountdown` | `false` | Draw an on-screen list of pending reloads and the seconds remaining. |
 

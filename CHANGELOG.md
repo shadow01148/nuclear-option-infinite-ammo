@@ -3,6 +3,16 @@
 All notable changes to Infinite Ammo. Versions are the `PluginVersion` in `InfiniteAmmoPlugin.cs`
 (the single source of truth); each release is published via `release.ps1`.
 
+## 1.5.2
+
+- **JATO refills after its burn, and can never run infinitely.** Instead of excluding JATO
+  outright, a fired JATO station is rearmed only once its burn is over: the mod records
+  `ignitionDelay + burnTime + 0.5 s` (both private fields, read once by reflection) the first
+  time it sees the rocket spent, and rearms after that deadline. Mid-burn rearm is impossible,
+  so the boost always ends; once refilled it arms again for the next trigger.
+- `WeaponExclusions` now defaults to empty (JATO no longer needs excluding). It still works
+  for any other weapon you want the mod to leave alone.
+
 ## 1.5.1
 
 - **JATO no longer boosts forever.** `MountedJATO.Rearm` sets `fired = false` and `ammo = 1`, so the

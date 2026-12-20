@@ -15,7 +15,7 @@ namespace InfiniteAmmoBepInEx
     {
         public const string PluginGuid    = "com.dablackpantha.infiniteammo";
         public const string PluginName    = "Infinite Ammo";
-        public const string PluginVersion = "1.5.1";
+        public const string PluginVersion = "1.5.2";
 
         // Original mod only acted while this scene was active.
         private const string TargetScene = "GameWorld";
@@ -78,7 +78,7 @@ namespace InfiniteAmmoBepInEx
             _keepTopped            = Config.Bind("General", "KeepConsumablesTopped",   false, "When true, top up ANY station/countermeasure that is below full every frame (counters never appear to drop). When false (default), only refill when fully empty. Singleplayer only.");
             _reloadTimer           = Config.Bind("General", "ReloadTimer",             0f,    "Global seconds to wait after ANY station/dispenser runs dry before rearming it. Applies to every ammo type unless overridden by a per-type entry in the WeaponReloadTimers/CountermeasureReloadTimers sections. 0 = rearm instantly (original behavior). Singleplayer only.");
             _cargoDelay            = Config.Bind("General", "CargoReloadDelay",        1f,    "Seconds to wait after the LAST cargo item on the aircraft is released before respawning any of it. Cargo reappears on the pylon, so replenishing too eagerly drops a pod into the path of the one behind it. Cargo always waits for every cargo station to be empty and ignores KeepConsumablesTopped; a per-type entry in WeaponReloadTimers still overrides this. Singleplayer only.");
-            _weaponExclusions      = Config.Bind("General", "WeaponExclusions",        "JATO","Comma-separated substrings of weapon type or weapon names that are NEVER rearmed. Default JATO: MountedJATO.Rearm resets its fired flag, so rearming during the burn restarts the rocket and the boost never ends. Remove a token to let that weapon rearm again.");
+            _weaponExclusions      = Config.Bind("General", "WeaponExclusions",        "","Comma-separated substrings of weapon type or weapon names that are NEVER rearmed. Empty by default: JATO is handled specially (it refills only after its burn finishes, so it can never run infinitely). Add a token to exclude a weapon entirely.");
             _verbose               = Config.Bind("Debug",   "VerboseLogging",          false,"Log every rearm/refuel action (the original's debug logs were empty stubs).");
             _showCountdown         = Config.Bind("Debug",   "ShowReloadCountdown",     false, "Draw an on-screen overlay (top-left) listing each pending reload and the seconds remaining until it fires. Singleplayer only.");
 
@@ -119,6 +119,7 @@ namespace InfiniteAmmoBepInEx
             {
                 _weaponDeadlines.Clear();
                 _cmDeadlines.Clear();
+                _jatoDeadlines.Clear();
             }
         }
 
@@ -171,11 +172,20 @@ namespace InfiniteAmmoBepInEx
                     ws.AccountAmmo();
                     if (ws.FullAmmo <= 0) continue;
 
-                    // Exclusion list: JATO by default. MountedJATO.Rearm sets fired=false and ammo=1, so
-                    // rearming it while its Thrust coroutine is still burning restarts the rocket and the
-                    // boost never ends. Excluded stations are left alone entirely.
+                    // Exclusion list (empty by default). Excluded stations are left alone entirely.
                     if (IsExcluded(ws))
                     {
+                        _weaponDeadlines.Remove(ws);
+                        continue;
+                    }
+
+                    // JATO: MountedJATO.Rearm sets fired=false and ammo=1, so rearming it while its
+                    // Thrust coroutine is still burning restarts the rocket and the boost never ends.
+                    // Rearm it only once the burn is over (ignition delay + burn time + margin), so
+                    // each rocket gets one normal burn and then refills for the next trigger.
+                    if (ws.Weapons.Exists(w => w is MountedJATO))
+                    {
+                        HandleJato(ws);
                         _weaponDeadlines.Remove(ws);
                         continue;
                     }
@@ -283,6 +293,7 @@ namespace InfiniteAmmoBepInEx
             // WeaponStation is a plain (non-Unity) class, so detect it by absence from the live list;
             // Countermeasure is a Component, so a destroyed one reads == null via Unity's override.
             PruneAbsent(_weaponDeadlines, aircraft.weaponStations);
+            PruneAbsent(_jatoDeadlines, aircraft.weaponStations);
             PruneDead(_cmDeadlines);
 
             // --- Fuel ---
@@ -327,6 +338,53 @@ namespace InfiniteAmmoBepInEx
             // AFTER that step's draw. The patch runs before the body so the event carries a full
             // capacitor. Scoped by reference so AI aircraft keep their normal power budget.
             _localPower = _enableEcm.Value ? aircraft.GetPowerSupply() : null;
+        }
+
+        // Per-station time at which a fired JATO may be rearmed (end of its burn).
+        private readonly Dictionary<WeaponStation, float> _jatoDeadlines = new Dictionary<WeaponStation, float>();
+
+        private static readonly System.Reflection.FieldInfo JatoIgnitionDelayField =
+            typeof(MountedJATO).GetField("ignitionDelay",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        private static readonly System.Reflection.FieldInfo JatoBurnTimeField =
+            typeof(MountedJATO).GetField("burnTime",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+        private void HandleJato(WeaponStation ws)
+        {
+            float burn = 0f;
+            bool anyFired = false;
+            foreach (var w in ws.Weapons)
+            {
+                if (!(w is MountedJATO jato)) continue;
+                // Still armed (never fired / already refilled): nothing to do.
+                if (jato.GetAmmoLoaded() > 0)
+                {
+                    _jatoDeadlines.Remove(ws);
+                    return;
+                }
+                anyFired = true;
+                if (JatoIgnitionDelayField != null) burn = Mathf.Max(burn, (float)JatoIgnitionDelayField.GetValue(jato));
+                if (JatoBurnTimeField != null) burn = Mathf.Max(burn, (float)JatoBurnTimeField.GetValue(jato));
+            }
+
+            if (!anyFired) return;
+
+            if (!_jatoDeadlines.TryGetValue(ws, out float due))
+            {
+                // +0.5s margin so the last fixed step and particle shutdown finish before Rearm.
+                _jatoDeadlines[ws] = Time.time + burn + 0.5f;
+                return;
+            }
+
+            if (Time.time < due) return;
+
+            _jatoDeadlines.Remove(ws);
+            foreach (var w in ws.Weapons)
+                if (w is MountedJATO jato) jato.Rearm(1, ws);
+            ws.AssessAmmo();
+            ws.AccountAmmo();
+            Verbose("JATO burn finished; rearmed " + WeaponName(ws) + ".");
         }
 
         // True when any weapon on this station matches a token of WeaponExclusions, by type name
