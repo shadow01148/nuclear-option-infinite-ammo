@@ -3,6 +3,14 @@
 All notable changes to Infinite Ammo. Versions are the `PluginVersion` in `InfiniteAmmoPlugin.cs`
 (the single source of truth); each release is published via `release.ps1`.
 
+## 1.5.4
+
+- **Capacitor and Q-FD weapons now treated like lasers:** electrical capacitor is pinned at 100% 
+  via `InfiniteECM` (already active by default), and per-station rearm loop now ensures Q-FD 
+  (A2A/A2G) weapon types also receive infinite ammo refills when empty, analogous to laser 
+  capacitor treatment. Previously these weapon types were not being refilled in the per-station 
+  loop.
+
 ## 1.5.3
 
 - **JATO counter refreshes after the refill.** The cockpit weapon status updates only from

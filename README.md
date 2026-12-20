@@ -70,6 +70,16 @@ https://github.com/user-attachments/assets/b87d3128-1072-47f8-84f7-41e2634894b1
 
 ---
 
+## 1.5.4
+
+- **Capacitor and Q-FD weapons now treated like lasers:** electrical capacitor is pinned at 100% 
+  via `InfiniteECM` (already active by default), and per-station rearm loop now ensures Q-FD 
+  (A2A/A2G) weapon types also receive infinite ammo refills when empty, analogous to laser 
+  capacitor treatment. Previously these weapon types were not being refilled in the per-station 
+  loop.
+
+---
+
 ## Install
 
 ### Option A — via NOMM (recommended, easiest)
