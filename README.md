@@ -51,6 +51,8 @@ https://github.com/user-attachments/assets/b87d3128-1072-47f8-84f7-41e2634894b1
 
 ## Fork fixes (shadow01148)
 
+- **v1.5.8 — JATO station state matches full rearm.** Rewinds `weaponIndex` to `0` and clears
+  `ws.Reloading` on JATO refill alongside `AssessAmmo()`/`AccountAmmo()`/`Updated()`.
 - **v1.5.7 — Capacitor never drains under heavy draw.** Added a `PowerSupply.DrawPower` prefix
   alongside `PowerSupply.FixedUpdate` so `Laser`, `JammingPod`, and `RadarJammer` always draw from
   a full capacitor.

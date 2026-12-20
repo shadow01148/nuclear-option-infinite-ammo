@@ -3,6 +3,12 @@
 All notable changes to Infinite Ammo. Versions are the `PluginVersion` in `InfiniteAmmoPlugin.cs`
 (the single source of truth); each release is published via `release.ps1`.
 
+## 1.5.8
+
+- **Fixed JATO HUD state after refill.** Rewinds `weaponIndex` to `0` and clears `ws.Reloading`
+  alongside `AssessAmmo()`, `AccountAmmo()`, and `Updated()` so the station state matches a full
+  `WeaponStation.Rearm` immediately without cycling weapons.
+
 ## 1.5.7
 
 - **Fixed capacitor getting stuck empty under heavy power draw.** Added a Harmony `Prefix` on
