@@ -15,7 +15,7 @@ namespace InfiniteAmmoBepInEx
     {
         public const string PluginGuid    = "com.dablackpantha.infiniteammo";
         public const string PluginName    = "Infinite Ammo";
-        public const string PluginVersion = "1.6.4";
+        public const string PluginVersion = "1.6.5";
 
         // Original mod only acted while this scene was active.
         private const string TargetScene = "GameWorld";
@@ -60,6 +60,10 @@ namespace InfiniteAmmoBepInEx
         private ConfigEntry<bool>  _enableEcm;
         private ConfigEntry<bool>  _enableDrones;
         private readonly HashSet<Aircraft> _trackedDrones = new HashSet<Aircraft>();
+        private readonly HashSet<string> _loggedDroneNames = new HashSet<string>();
+        // Captured once from Encyclopedia so drones can be matched by definition reference
+        // (the game's own asset identity) instead of a display name.
+        private static AircraftDefinition _droneDefinition;
         private float _nextDroneScan;
         private ConfigEntry<float> _fuelThreshold;
         private ConfigEntry<float> _fuelRefillTarget;
@@ -76,7 +80,7 @@ namespace InfiniteAmmoBepInEx
             _enableCountermeasures = Config.Bind("General", "InfiniteCountermeasures", true,  "Rearm ALL countermeasure dispensers (flares, chaff, etc.) when they run dry. Singleplayer only.");
             _enableFuel            = Config.Bind("General", "InfiniteFuel",            true,  "Refuel when fuel reaches the threshold.");
             _enableEcm             = Config.Bind("General", "InfiniteECM",             true,  "Pin the aircraft's electrical capacitor at 100% so the ECM jammer never runs down. Note the capacitor is shared, so this also keeps every other electrical system fully supplied. Singleplayer only.");
-            _enableDrones          = Config.Bind("General", "InfiniteDrones",          true,  "Rearm and refuel friendly AI Q-FD drone aircraft so they stay on station and do not RTB for ammo/fuel. Singleplayer only.");
+            _enableDrones          = Config.Bind("General", "InfiniteDrones",          true,  "Rearm and refuel friendly AI Q-4D Hammerhead drone aircraft so they stay on station and do not RTB for ammo/fuel. Singleplayer only.");
             _fuelThreshold         = Config.Bind("General", "FuelThreshold",           0.05f, "Refuel when the ACTUAL fuel ratio (0..1) drops to/below this. Default 0.05 (5%).");
             _fuelRefillTarget      = Config.Bind("General", "FuelRefillTarget",        0.10f, "Top the tanks back up to this ratio (0..1) when refueling. Default 0.10 (10%). Set to 1.0 for full tanks. Keep this above FuelThreshold.");
             _keepTopped            = Config.Bind("General", "KeepConsumablesTopped",   false, "When true, top up ANY station/countermeasure that is below full every frame (counters never appear to drop). When false (default), only refill when fully empty. Singleplayer only.");
@@ -237,17 +241,7 @@ namespace InfiniteAmmoBepInEx
                         // rebuilding each bay from its own definition list (deploying never removes
                         // entries from GetCargoDefinitions(), so the full original load is still
                         // there to copy), then let station Rearm(0) recompute FullAmmo/Ammo totals.
-                        bool restoredCargo = false;
-                        foreach (var w in ws.Weapons)
-                            if (w is UnitCargo uc && RefillCargo(uc)) restoredCargo = true;
-                        if (restoredCargo)
-                        {
-                            // LaunchMount skips empty bays by advancing weaponIndex; once every bay is
-                            // past the end it stays parked there and no further drop reaches a weapon.
-                            WeaponIndexField?.SetValue(ws, 0);
-                            ws.AssessAmmo();   // re-points WeaponInfo at Weapons[0]
-                        }
-                        ws.Rearm(0);
+                        RefillCargoStation(ws);
                     }
                     else
                     {
@@ -264,7 +258,7 @@ namespace InfiniteAmmoBepInEx
                         if (HasWeaponType<MountedUnit>(ws))
                         {
                             // WeaponStation.Rearm only rewinds weaponIndex for MountedMissile, leaving
-                            // MountedUnit (Q-FD drones) parked past the end and unlaunchable after rearm.
+                            // MountedUnit (Q-4D drones) parked past the end and unlaunchable after rearm.
                             WeaponIndexField?.SetValue(ws, 0);
                             ws.AssessAmmo();
                             ws.Updated();
@@ -355,11 +349,43 @@ namespace InfiniteAmmoBepInEx
             // capacitor. Scoped by reference so AI aircraft keep their normal power budget.
             _localPower = _enableEcm.Value ? aircraft.GetPowerSupply() : null;
 
-            // --- Drones: keep friendly Q-FD drones armed and fueled to prevent ammo/fuel RTB ---
+            // --- Drones: keep friendly Q-4D drones armed and fueled to prevent ammo/fuel RTB ---
             if (_enableDrones.Value)
                 UpdateDrones(aircraft);
             else if (_trackedDrones.Count > 0)
                 _trackedDrones.Clear();
+        }
+
+        // Matches the 0.35 UCAV (Q-4D Hammerhead, internal UCAV1) by definition reference first:
+        // that reference is the game's own asset identity and survives name/localisation changes.
+        // The unit name stays as a fallback for definitions not present in Encyclopedia.
+        private static bool IsFriendlyDrone(Aircraft a)
+        {
+            if (a == null || a.definition == null) return false;
+
+            if (_droneDefinition == null)
+            {
+                var enc = Encyclopedia.i;
+                if (enc != null && enc.aircraft != null)
+                {
+                    foreach (var def in enc.aircraft)
+                    {
+                        if (def == null || string.IsNullOrEmpty(def.unitName)) continue;
+                        if (def.unitName.IndexOf("Q-4D", System.StringComparison.OrdinalIgnoreCase) >= 0
+                         || def.unitName.IndexOf("Hammerhead", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            _droneDefinition = def;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (_droneDefinition != null && ReferenceEquals(a.definition, _droneDefinition)) return true;
+
+            string name = a.definition.unitName;
+            return !string.IsNullOrEmpty(name)
+                && (name.IndexOf("Q-4D", System.StringComparison.OrdinalIgnoreCase) >= 0
+                 || name.IndexOf("Hammerhead", System.StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
         private void UpdateDrones(Aircraft local)
@@ -370,10 +396,12 @@ namespace InfiniteAmmoBepInEx
                 _trackedDrones.Clear();
                 foreach (var a in FindObjectsOfType<Aircraft>())
                 {
-                    if (a == null || a == local || a.NetworkHQ != local.NetworkHQ || a.definition == null) continue;
-                    string name = a.definition.unitName;
-                    if (!string.IsNullOrEmpty(name) && name.IndexOf("Q-FD", System.StringComparison.OrdinalIgnoreCase) >= 0)
-                        _trackedDrones.Add(a);
+                    if (a == null || a == local || a.NetworkHQ != local.NetworkHQ) continue;
+                    if (!IsFriendlyDrone(a)) continue;
+                    _trackedDrones.Add(a);
+                    if (_loggedDroneNames.Add(a.definition.unitName ?? a.name) && _verbose.Value)
+                        Verbose($"Tracking friendly drone {a.name} ({a.definition.unitName}, "
+                            + $"matched by {(ReferenceEquals(a.definition, _droneDefinition) ? "definition reference" : "name")}).");
                 }
             }
 
@@ -388,15 +416,30 @@ namespace InfiniteAmmoBepInEx
                     {
                         if (ws == null) continue;
                         ws.AccountAmmo();
+                        if (_verbose.Value)
+                            Verbose($"Drone {d.name} station {WeaponName(ws)}: {ws.Ammo}/{ws.FullAmmo}"
+                                + $" weapons={ws.Weapons.Count}"
+                                + $" first={(ws.Weapons.Count > 0 && ws.Weapons[0] != null ? ws.Weapons[0].GetType().Name : "none")}");
                         if (ws.FullAmmo > 0 && ws.Ammo <= 0)
                         {
-                            ws.Rearm(ws.FullAmmo - ws.Ammo);
-                            if (HasWeaponType<MountedUnit>(ws))
+                            int before = ws.Ammo;
+                            // Same treatment as the player's aircraft: UnitCargo bays must be
+                            // rebuilt (Weapon.Rearm is a no-op for them), everything else rearms.
+                            if (ws.Cargo)
                             {
-                                WeaponIndexField?.SetValue(ws, 0);
-                                ws.AssessAmmo();
-                                ws.Updated();
+                                RefillCargoStation(ws);
                             }
+                            else
+                            {
+                                ws.Rearm(ws.FullAmmo - ws.Ammo);
+                                if (HasWeaponType<MountedUnit>(ws))
+                                {
+                                    WeaponIndexField?.SetValue(ws, 0);
+                                    ws.AssessAmmo();
+                                    ws.Updated();
+                                }
+                            }
+                            if (_verbose.Value) Verbose($"  rearmed {WeaponName(ws)} ({before} -> {ws.Ammo})");
                         }
                     }
                 }
@@ -522,6 +565,23 @@ namespace InfiniteAmmoBepInEx
             else
                 uc.ammo = added;
             return true;
+        }
+
+        // Shared bay refill: rebuild every UnitCargo weapon on the station, rewind the launch
+        // cursor the game never rewinds for cargo, then let the station recompute its totals.
+        private void RefillCargoStation(WeaponStation ws)
+        {
+            bool restoredCargo = false;
+            foreach (var w in ws.Weapons)
+                if (w is UnitCargo uc && RefillCargo(uc)) restoredCargo = true;
+            if (restoredCargo)
+            {
+                // LaunchMount skips empty bays by advancing weaponIndex; once every bay is
+                // past the end it stays parked there and no further drop reaches a weapon.
+                WeaponIndexField?.SetValue(ws, 0);
+                ws.AssessAmmo();   // re-points WeaponInfo at Weapons[0]
+            }
+            ws.Rearm(0);
         }
 
         // Resolves the effective reload delay for an ammo type: the per-type override if set (>= 0),

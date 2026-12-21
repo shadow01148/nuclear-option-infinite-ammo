@@ -7,19 +7,19 @@ All notable changes to Infinite Ammo. Versions are the `PluginVersion` in `Infin
 
 - **Moved `PreventRTB` to Drone Tweaks.** Removed `PilotSwitchStatePatch` from Infinite Ammo;
   RTB blocking now lives in `NuclearOption-DroneTweaks` (`PreventRTB = true`). Infinite Ammo
-  still keeps friendly Q-FD drones' weapons, countermeasures, and fuel topped up.
+  still keeps friendly Q-4D drones' weapons, countermeasures, and fuel topped up.
 
 ## 1.6.3
 
 - **Blocked drone RTB transitions directly.** Added Harmony `Prefix` on `Pilot.SwitchState` that
-  cancels switching to `pilot.AILandingState` for tracked friendly Q-FD drones (covering low-fuel,
+  cancels switching to `pilot.AILandingState` for tracked friendly Q-4D drones (covering low-fuel,
   `TargetSearchResults.outOfAmmo`, and no-target timeout triggers in `AIPilotCombatModes.NoTarget`).
 - **Fixed JATO burn wait calculation.** `HandleJato` used `Mathf.Max(ignitionDelay, burnTime)`
   instead of `ignitionDelay + burnTime`, allowing early mid-burn rearm.
 
 ## 1.6.2
 
-- **Added `InfiniteDrones` (default `true`).** Scans for friendly Q-FD drone `Aircraft` every
+- **Added `InfiniteDrones` (default `true`).** Scans for friendly Q-4D drone `Aircraft` every
   0.5 s and keeps their weapon stations, countermeasures, and fuel topped up so they stay on
   station and do not RTB for low ammo or fuel. Singleplayer only.
 
@@ -34,7 +34,7 @@ All notable changes to Infinite Ammo. Versions are the `PluginVersion` in `Infin
 
 Consolidated release rolling up all `1.5.x` fixes verified against game 0.35 (`Assembly-CSharp.dll`):
 
-- **Q-FD drones (`MountedUnit`) launch again after rearm.** `WeaponStation.Rearm(int)` only rewinds
+- **Q-4D drones (`MountedUnit`) launch again after rearm.** `WeaponStation.Rearm(int)` only rewinds
   `weaponIndex` for `MountedMissile`; `MountedUnit` stations now rewind `weaponIndex` to `0` with
   `AssessAmmo()` + `Updated()`.
 - **Capacitor stays full under heavy draw.** Added `PowerSupply.DrawPower` Harmony `Prefix`
@@ -63,7 +63,7 @@ Consolidated release rolling up all `1.5.x` fixes verified against game 0.35 (`A
 
 ## 1.5.6
 
-- **Fixed Q-FD drones (`MountedUnit`) staying unlaunchable after rearm.** `WeaponStation.Rearm(int)`
+- **Fixed Q-4D drones (`MountedUnit`) staying unlaunchable after rearm.** `WeaponStation.Rearm(int)`
   only rewinds its private `weaponIndex` cursor for `MountedMissile`, so after the last drone
   launched, `MountedUnit.Rearm` respawned the drones on the pylon with full ammo but left
   `weaponIndex` parked past `Weapons.Count`. `weaponIndex` is now rewound to `0` (followed by
@@ -83,8 +83,8 @@ Consolidated release rolling up all `1.5.x` fixes verified against game 0.35 (`A
 
 ## 1.5.4
 
-- **Capacitor and Q-FD weapons now treated like lasers:** electrical capacitor is pinned at 100% 
-  via `InfiniteECM` (already active by default), and per-station rearm loop now ensures Q-FD 
+- **Capacitor and Q-4D weapons now treated like lasers:** electrical capacitor is pinned at 100% 
+  via `InfiniteECM` (already active by default), and per-station rearm loop now ensures Q-4D 
   (A2A/A2G) weapon types also receive infinite ammo refills when empty, analogous to laser 
   capacitor treatment. Previously these weapon types were not being refilled in the per-station 
   loop.

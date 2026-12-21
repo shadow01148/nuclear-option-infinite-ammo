@@ -54,14 +54,14 @@ https://github.com/user-attachments/assets/b87d3128-1072-47f8-84f7-41e2634894b1
 - **v1.6.4 — Moved `PreventRTB` to Drone Tweaks.** Removed `Pilot.SwitchState` RTB patch from
   Infinite Ammo so behavior tweaks live in `nuclear-option-drone-tweaks`.
 - **v1.6.3 — Drones never RTB + JATO burn timer fix.** Blocks `Pilot.SwitchState(AILandingState)`
-  for tracked friendly Q-FD drones so they keep patrolling indefinitely; fixes `HandleJato` to wait
+  for tracked friendly Q-4D drones so they keep patrolling indefinitely; fixes `HandleJato` to wait
   `ignitionDelay + burnTime + 0.5 s` instead of `max(delay, burnTime)`.
-- **v1.6.2 — `InfiniteDrones` (default `true`).** Keeps friendly Q-FD drone aircraft armed,
+- **v1.6.2 — `InfiniteDrones` (default `true`).** Keeps friendly Q-4D drone aircraft armed,
   countermeasure-stocked, and fueled so they don't RTB for ammo/fuel.
 - **v1.6.1 — Capacitor `extraCapacitance` fix.** Replaces `SetFullyCharged()` (which ignored
   `extraCapacitance`) with direct `charge = maxCharge + extraCapacitance` in both `FixedUpdate`
   and `DrawPower` prefixes.
-- **v1.6.0 — Consolidated 0.35 release.** Rolls up Q-FD drone (`MountedUnit`) `weaponIndex`
+- **v1.6.0 — Consolidated 0.35 release.** Rolls up Q-4D drone (`MountedUnit`) `weaponIndex`
   rewind, `PowerSupply.DrawPower` capacitor prefix, JATO post-burn refill + HUD state fix,
   hot-path allocation cleanup, full `Assembly-CSharp.dll` weapon/countermeasure audit, and README
   cleanup.
@@ -70,16 +70,16 @@ https://github.com/user-attachments/assets/b87d3128-1072-47f8-84f7-41e2634894b1
 - **v1.5.7 — Capacitor never drains under heavy draw.** Added a `PowerSupply.DrawPower` prefix
   alongside `PowerSupply.FixedUpdate` so `Laser`, `JammingPod`, and `RadarJammer` always draw from
   a full capacitor.
-- **v1.5.6 — Q-FD drones (`MountedUnit`) launch again after rearm.** `WeaponStation.Rearm` only
+- **v1.5.6 — Q-4D drones (`MountedUnit`) launch again after rearm.** `WeaponStation.Rearm` only
   rewinds `weaponIndex` for `MountedMissile`, leaving drone stations parked past the end after
   respawning. The cursor is now rewound to `0` with `AssessAmmo()` + `Updated()`.
 - **v1.5.5 — Hot-path cleanup & weapon audit.** Eliminated per-frame allocations when
   `WeaponExclusions` is empty and for JATO checks. Audited every `Weapon` and `Countermeasure`
   subclass in `Assembly-CSharp.dll` — all expendable armaments and power-draw systems
   (`JammingPod`, `Laser`, `RadarJammer`) are covered.
-- **v1.5.4 — Capacitor / Q-FD coverage.** Electrical capacitor stays pinned at 100 % via
+- **v1.5.4 — Capacitor / Q-4D coverage.** Electrical capacitor stays pinned at 100 % via
   `InfiniteECM` (on by default), and the per-station rearm loop handles all weapon stations
-  including Q-FD (A2A/A2G) and energy weapons.
+  including Q-4D (A2A/A2G) and energy weapons.
 - **v1.5.3 — JATO counter follows the refill.** The HUD readout only refreshes on
   `WeaponStation.OnUpdated`, which the refill path skipped, so it kept showing 0 after the
   rocket was armed again. The station is notified right after the refill.
