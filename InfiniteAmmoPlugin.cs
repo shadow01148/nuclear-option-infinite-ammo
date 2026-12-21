@@ -15,7 +15,7 @@ namespace InfiniteAmmoBepInEx
     {
         public const string PluginGuid    = "com.dablackpantha.infiniteammo";
         public const string PluginName    = "Infinite Ammo";
-        public const string PluginVersion = "1.6.5";
+        public const string PluginVersion = "1.6.6";
 
         // Original mod only acted while this scene was active.
         private const string TargetScene = "GameWorld";
@@ -140,7 +140,14 @@ namespace InfiniteAmmoBepInEx
             // Cleared first so the ECM patch goes dormant the moment we leave a flight, rather than
             // holding a stale supply from the previous aircraft.
             _localPower = null;
-            if (!GameManager.GetLocalAircraft(out Aircraft aircraft) || aircraft == null) return;
+            if (!GameManager.GetLocalAircraft(out Aircraft aircraft) || aircraft == null)
+            {
+                // No aircraft to possess (dead, ejected, spectating a drone): keep friendly
+                // drones rearmed anyway, keyed off the player's HQ instead of a local airframe.
+                if (_enableDrones.Value && GameManager.GetLocalHQ(out var hq) && hq != null)
+                    UpdateDrones(null, hq);
+                return;
+            }
 
             // The instigator is only ever used for attribution ("Chaff rearmed by {unitName}").
             // Unit is a NetworkBehaviour, so `new Unit { ... }` built a component with no
@@ -351,7 +358,7 @@ namespace InfiniteAmmoBepInEx
 
             // --- Drones: keep friendly Q-4D drones armed and fueled to prevent ammo/fuel RTB ---
             if (_enableDrones.Value)
-                UpdateDrones(aircraft);
+                UpdateDrones(aircraft, aircraft.NetworkHQ);
             else if (_trackedDrones.Count > 0)
                 _trackedDrones.Clear();
         }
@@ -388,15 +395,16 @@ namespace InfiniteAmmoBepInEx
                  || name.IndexOf("Hammerhead", System.StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
-        private void UpdateDrones(Aircraft local)
+        private void UpdateDrones(Aircraft local, FactionHQ hq)
         {
+            if (hq == null) return;
             if (Time.time >= _nextDroneScan)
             {
                 _nextDroneScan = Time.time + 0.5f;
                 _trackedDrones.Clear();
                 foreach (var a in FindObjectsOfType<Aircraft>())
                 {
-                    if (a == null || a == local || a.NetworkHQ != local.NetworkHQ) continue;
+                    if (a == null || a == local || a.NetworkHQ != hq) continue;
                     if (!IsFriendlyDrone(a)) continue;
                     _trackedDrones.Add(a);
                     if (_loggedDroneNames.Add(a.definition.unitName ?? a.name) && _verbose.Value)
@@ -416,11 +424,12 @@ namespace InfiniteAmmoBepInEx
                     {
                         if (ws == null) continue;
                         ws.AccountAmmo();
-                        if (_verbose.Value)
-                            Verbose($"Drone {d.name} station {WeaponName(ws)}: {ws.Ammo}/{ws.FullAmmo}"
-                                + $" weapons={ws.Weapons.Count}"
-                                + $" first={(ws.Weapons.Count > 0 && ws.Weapons[0] != null ? ws.Weapons[0].GetType().Name : "none")}");
-                        if (ws.FullAmmo > 0 && ws.Ammo <= 0)
+                        // Ammo is the cached sum of the raw weapon fields; GetAmmoLoaded() is the
+                        // live state the HUD readout uses. Either one being empty means the
+                        // station needs a refill, otherwise a stale cache can leave the HUD at
+                        // "0 / N" forever while this loop thinks the station is full.
+                        int loaded = ws.GetAmmoLoaded();
+                        if (ws.FullAmmo > 0 && (ws.Ammo <= 0 || loaded <= 0))
                         {
                             int before = ws.Ammo;
                             // Same treatment as the player's aircraft: UnitCargo bays must be
@@ -431,13 +440,13 @@ namespace InfiniteAmmoBepInEx
                             }
                             else
                             {
-                                ws.Rearm(ws.FullAmmo - ws.Ammo);
+                                ws.Rearm(Mathf.Max(ws.FullAmmo - ws.Ammo, ws.FullAmmo - loaded));
                                 if (HasWeaponType<MountedUnit>(ws))
                                 {
                                     WeaponIndexField?.SetValue(ws, 0);
                                     ws.AssessAmmo();
-                                    ws.Updated();
                                 }
+                                ws.Updated();
                             }
                             if (_verbose.Value) Verbose($"  rearmed {WeaponName(ws)} ({before} -> {ws.Ammo})");
                         }
