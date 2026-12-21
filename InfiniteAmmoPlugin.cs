@@ -487,7 +487,8 @@ namespace InfiniteAmmoBepInEx
 
         private void HandleJato(WeaponStation ws)
         {
-            float burn = 0f;
+            if (JatoIgnitionDelayField == null || JatoBurnTimeField == null) return;
+
             bool anyFired = false;
             foreach (var w in ws.Weapons)
             {
@@ -499,17 +500,26 @@ namespace InfiniteAmmoBepInEx
                     return;
                 }
                 anyFired = true;
-                float delay = JatoIgnitionDelayField != null ? (float)JatoIgnitionDelayField.GetValue(jato) : 0f;
-                float duration = JatoBurnTimeField != null ? (float)JatoBurnTimeField.GetValue(jato) : 0f;
-                burn = Mathf.Max(burn, delay + duration);
             }
 
             if (!anyFired) return;
 
             if (!_jatoDeadlines.TryGetValue(ws, out float due))
             {
+                float burn = 0f;
+                foreach (var w in ws.Weapons)
+                {
+                    if (!(w is MountedJATO jato)) continue;
+                    float delay = (float)JatoIgnitionDelayField.GetValue(jato);
+                    float duration = (float)JatoBurnTimeField.GetValue(jato);
+                    burn = Mathf.Max(burn, delay + duration);
+                }
+
+                float extra = GetTimer(_weaponTimers, WeaponTimerSection, WeaponName(ws));
+                if (extra < 0f) extra = _reloadTimer.Value;
+
                 // +0.5s margin so the last fixed step and particle shutdown finish before Rearm.
-                _jatoDeadlines[ws] = Time.time + burn + 0.5f;
+                _jatoDeadlines[ws] = Time.time + burn + 0.5f + Mathf.Max(0f, extra);
                 return;
             }
 
